@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timetable Scheduler — AI Assignment 3</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,300;1,600;1,700;1,800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+/* ============ Decusatio design tokens ============ */
+:root {
+  --bg: #0F1419;
+  --bg-elevated: #161B24;
+  --card: #1D232C;
+  --card-2: #232B36;
+  --border: rgba(255,255,255,.10);
+  --border-soft: rgba(255,255,255,.06);
+  --text: #F7F8FA;
+  --muted: #98A2AD;
+  --faint: #6B7683;
+  --accent: #D4644A;
+  --cream: #F2EDE4;
+  --ink: #171310;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background:
+    radial-gradient(900px 480px at 88% -140px, rgba(212,100,74,.07), transparent 60%),
+    radial-gradient(1300px 820px at 50% -260px, rgba(255,255,255,.025), transparent 62%),
+    var(--bg);
+  background-attachment: fixed;
+  color: var(--text); font-size: 14.5px; line-height: 1.55;
+  -webkit-font-smoothing: antialiased; }
+button, input, select { font-family: inherit; }
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-thumb { background: #2A323D; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* ============ top bar ============ */
+#topbar { position: sticky; top: 0; z-index: 50;
+  background: rgba(15,20,25,.94); border-bottom: 1px solid var(--border); }
+.topbar-in { max-width: 1400px; margin: 0 auto; padding: 0 36px; height: 72px;
+  display: flex; align-items: center; gap: 44px; }
+.wordmark { font-size: 1.32rem; color: var(--text); white-space: nowrap; line-height: 1; }
+.wordmark b { font-weight: 800; font-style: italic; letter-spacing: -.01em; }
+.wordmark span { font-weight: 300; font-style: italic; }
+#mainnav { display: flex; gap: 30px; margin-left: auto; align-items: center; }
+.nav-link { background: none; border: none; border-bottom: 2px solid transparent;
+  color: var(--muted); font-size: .92rem; font-weight: 500; cursor: pointer;
+  padding: 6px 0 4px; transition: color .15s, border-color .15s; }
+.nav-link:hover { color: var(--text); }
+.nav-link.active { color: var(--text); border-bottom-color: var(--accent); }
+.btn-pill-outline { border: 1px solid rgba(255,255,255,.28); color: var(--text);
+  border-radius: 999px; padding: 9px 20px; font-size: .85rem; font-weight: 500;
+  text-decoration: none; white-space: nowrap; transition: border-color .15s; }
+.btn-pill-outline:hover { border-color: var(--cream); }
+
+/* ============ page + hero ============ */
+.page { max-width: 1400px; margin: 0 auto; padding: 0 36px 72px; }
+.hero { position: relative; padding: 76px 0 52px;
+  border-bottom: 1px solid var(--border); overflow: hidden; }
+#hero-canvas { position: absolute; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; }
+.hero > *:not(canvas) { position: relative; }
+.eyebrow { font-family: var(--mono); font-size: .7rem; letter-spacing: .22em;
+  text-transform: uppercase; color: var(--muted);
+  display: flex; align-items: center; gap: 11px; }
+.eyebrow .dot { width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent); flex: 0 0 auto; }
+.hero h1 { font-size: clamp(2.7rem, 5.4vw, 4.35rem); font-weight: 800;
+  letter-spacing: -.035em; line-height: 1.03; margin: 24px 0 20px; max-width: 920px; }
+.hero h1 em { font-weight: 300; font-style: italic; }
+.hero-row { display: flex; justify-content: space-between; align-items: flex-end;
+  gap: 28px; flex-wrap: wrap; }
+.hero .sub { color: var(--muted); font-size: 1rem; font-weight: 300; max-width: 640px; }
+.hero-actions { position: relative; display: flex; gap: 10px; }
+.icon-btn { width: 44px; height: 44px; border-radius: 50%;
+  border: 1px solid var(--border); background: transparent; color: var(--muted);
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  position: relative; transition: color .15s, border-color .15s; }
+.icon-btn:hover { color: var(--text); border-color: rgba(255,255,255,.32); }
+.icon-btn svg { width: 18px; height: 18px; }
+.icon-btn .dot { position: absolute; top: 10px; right: 11px; width: 7px; height: 7px;
+  border-radius: 50%; background: var(--accent); }
+.pop-panel { position: absolute; top: 56px; right: 0; width: 350px; z-index: 40;
+  background: var(--card); border: 1px solid var(--border); border-radius: 0;
+  padding: 18px; display: none; }
+.pop-panel.on { display: block; }
+.pop-panel .res { padding: 8px 10px; cursor: pointer; font-size: .84rem; }
+.pop-panel .res:hover { background: var(--bg-elevated); }
+
+/* ============ layout ============ */
+.layout { display: grid; grid-template-columns: minmax(0,1fr) 340px;
+  gap: 36px; padding-top: 44px; align-items: start; }
+
+/* ============ shared ============ */
+.card { background: var(--card); border: 1px solid var(--border);
+  border-radius: 0; padding: 32px; }
+.card h2 { color: var(--text); font-size: 1.22rem; font-weight: 700; letter-spacing: -.01em; }
+.cap-label { font-family: var(--mono); font-size: .68rem; text-transform: uppercase;
+  letter-spacing: .2em; color: var(--muted); font-weight: 500; }
+.tag { font-family: var(--mono); font-size: .64rem; letter-spacing: .16em;
+  text-transform: uppercase; color: var(--accent); white-space: nowrap; }
+.muted { color: var(--muted); } .small { font-size: .84rem; }
+.btn { border-radius: 999px; border: 1px solid rgba(255,255,255,.25);
+  background: transparent; color: var(--text); font-weight: 500; cursor: pointer;
+  padding: 9px 20px; font-size: .86rem; transition: border-color .15s; }
+.btn:hover { border-color: var(--cream); }
+.btn:disabled { opacity: .45; cursor: wait; }
+.btn.ghost { background: transparent; }
+.btn.small { padding: 6px 15px; font-size: .8rem; }
+.seg { display: flex; background: var(--bg-elevated);
+  border: 1px solid var(--border); border-radius: 999px; padding: 3px; gap: 3px; }
+.seg button { flex: 1; border: none; background: transparent; color: var(--muted);
+  border-radius: 999px; padding: 7px 12px; font-weight: 500; cursor: pointer;
+  font-size: .8rem; transition: all .15s; white-space: nowrap; }
+.seg button.active { background: var(--cream); color: var(--ink); font-weight: 600; }
+input[type=number], select, input[type=text] { background: var(--bg-elevated);
+  border: 1px solid var(--border); color: var(--text); border-radius: 0;
+  padding: 9px 12px; font-size: .88rem; width: 100%; }
+input:focus, select:focus { outline: none; border-color: rgba(255,255,255,.35); }
+label.f { font-family: var(--mono); display: block; font-size: .66rem;
+  text-transform: uppercase; letter-spacing: .18em; color: var(--faint);
+  font-weight: 500; margin: 12px 0 6px; }
+.pill { font-family: var(--mono); display: inline-block; padding: 4px 11px;
+  border-radius: 999px; font-size: .66rem; letter-spacing: .1em;
+  text-transform: uppercase; border: 1px solid var(--border);
+  color: var(--muted); background: transparent; }
+.pill.lime { color: var(--accent); border-color: rgba(212,100,74,.5); }
+.pill.pink { color: var(--accent); border-color: var(--accent); }
+
+/* ============ stats strip ============ */
+.stats-strip { display: grid; grid-template-columns: 1.75fr 1fr 1fr;
+  border: 1px solid var(--border); background: var(--card); margin-bottom: 36px; }
+.stat-cell { padding: 30px 32px; min-width: 0; }
+.stat-cell + .stat-cell { border-left: 1px solid var(--border); }
+.f-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.featured-cell .f-title { font-size: 1.45rem; font-weight: 700;
+  letter-spacing: -.015em; margin: 10px 0 4px; }
+.featured-cell .f-sub { color: var(--muted); font-size: .88rem; font-weight: 300; }
+.featured-cell .f-big { font-size: 2.6rem; font-weight: 800;
+  letter-spacing: -.03em; margin-top: 18px; line-height: 1.1; }
+.featured-cell .f-big small { font-size: .82rem; font-weight: 400; color: var(--muted); }
+.cell-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.stat-cell .m-value { font-size: 2.6rem; font-weight: 800;
+  letter-spacing: -.03em; margin-top: 12px; line-height: 1.1; }
+.stat-cell .m-sub { font-size: .84rem; color: var(--muted); margin-top: 5px; font-weight: 300; }
+.rate-pill { font-family: var(--mono); font-size: .64rem; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--muted); border: 1px solid var(--border);
+  border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+
+/* ============ schedule ============ */
+.sched-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+.sched-head h2 { font-size: 1.22rem; }
+.sched-head .right { margin-left: auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.sched-head .when { font-family: var(--mono); color: var(--faint); font-size: .68rem;
+  letter-spacing: .14em; text-transform: uppercase; display: flex; gap: 7px; align-items: center; }
+.tt { border-collapse: collapse; width: 100%; font-size: .82rem; }
+.tt th { background: var(--bg-elevated); color: var(--faint); padding: 10px 6px;
+  text-align: center; text-transform: uppercase; letter-spacing: .18em;
+  font-family: var(--mono); font-weight: 500; font-size: .66rem;
+  border: 1px solid var(--border-soft); }
+.tt td { border: 1px solid var(--border-soft); padding: 7px 8px; vertical-align: top;
+  background: var(--bg-elevated); height: 42px; color: var(--text); min-width: 94px; }
+.tt td.time { background: var(--bg-elevated); font-family: var(--mono);
+  text-align: center; white-space: nowrap; color: var(--faint); min-width: 0;
+  font-size: .68rem; letter-spacing: .05em; }
+.tt td.theory { background: var(--card-2); color: var(--text); }
+.tt td.lab { background: var(--card-2); border-left: 3px solid var(--accent); color: var(--text); }
+.tt td.blocked { color: var(--faint); text-align: center; font-style: italic;
+  font-size: .76rem;
+  background: repeating-linear-gradient(45deg, #12171F, #12171F 8px, #0C1015 8px, #0C1015 16px); }
+.tt .code { font-weight: 700; color: var(--text); }
+.tt .sid { font-family: var(--mono); color: var(--faint); font-size: .64rem; }
+.tt .meta { color: var(--muted); font-size: .72rem; }
+.lab-tag { font-family: var(--mono); font-size: .57rem; letter-spacing: .16em;
+  color: var(--accent); border: 1px solid rgba(212,100,74,.5);
+  padding: 1px 5px; border-radius: 999px; margin-left: 6px; vertical-align: 2px; }
+body.editing .tt td.blk { cursor: pointer; }
+body.editing .tt td.blk:hover { filter: brightness(1.3); }
+body.editing .tt td.cell { cursor: pointer; }
+body.editing .tt td.cell:hover { background: rgba(255,255,255,.05); }
+.tt td.blk.sel { box-shadow: inset 0 0 0 2px var(--accent); }
+.tt td.blk.flash { animation: flash 1.6s; }
+@keyframes flash { 0%,60% { box-shadow: inset 0 0 0 3px var(--cream); } 100% {} }
+.legend { margin-top: 12px; font-size: .8rem; color: var(--muted); }
+.chip { display: inline-block; width: 12px; height: 12px; border-radius: 2px;
+  vertical-align: -1px; margin: 0 4px 0 12px; }
+.chip.theory { background: var(--card-2); border: 1px solid var(--border); }
+.chip.lab { background: var(--accent); }
+.chip.blocked { background: #12171F; border: 1px solid var(--border-soft); }
+
+/* ============ right rail ============ */
+#right { display: flex; flex-direction: column; gap: 20px; position: sticky; top: 96px; }
+.readmore { color: var(--accent); font-weight: 600; cursor: pointer; font-size: .83rem; }
+.inst-card { display: flex; gap: 12px; align-items: center;
+  border: 1px solid var(--border); border-radius: 0; padding: 14px;
+  margin-top: 12px; background: var(--bg-elevated); }
+.sq-icon { width: 40px; height: 40px; border-radius: 12px; display: flex;
+  align-items: center; justify-content: center; color: var(--muted);
+  background: var(--card); border: 1px solid var(--border); flex: 0 0 auto; }
+.sq-icon svg { width: 19px; height: 19px; }
+.inst-card .i-name { color: var(--text); font-weight: 600; font-size: .92rem; }
+.inst-card .i-sub { color: var(--muted); font-size: .77rem; }
+.syl-head { display: flex; justify-content: space-between; align-items: baseline; }
+.syl-head .viewall { font-family: var(--mono); color: var(--faint); font-size: .66rem;
+  letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+.syl-head .viewall:hover { color: var(--accent); }
+.syl-row { display: flex; gap: 12px; margin: 14px 0; align-items: flex-start; }
+.syl-ico { width: 30px; height: 30px; border-radius: 0; flex: 0 0 auto;
+  border: 1px solid var(--border); background: var(--bg-elevated);
+  display: flex; align-items: center; justify-content: center; }
+.syl-ico::after { content: ''; width: 8px; height: 8px; background: var(--c); }
+.syl-main { flex: 1; min-width: 0; }
+.syl-name { font-size: .84rem; font-weight: 500; color: var(--text); display: flex;
+  justify-content: space-between; }
+.syl-name b { color: var(--text); font-weight: 700; }
+.bar-track { background: rgba(255,255,255,.07); height: 5px; margin-top: 7px; }
+.bar-fill { height: 5px; transition: width .4s; }
+.cta-wrap { position: sticky; bottom: 20px; }
+.cta-white { width: 100%; background: var(--cream); color: var(--ink); border: none;
+  border-radius: 999px; padding: 0 22px; height: 56px; font-size: .98rem;
+  font-weight: 600; cursor: pointer; transition: background .15s; }
+.cta-white:hover { background: #FFFFFF; }
+.cta-white:disabled { opacity: .55; cursor: wait; }
+
+/* ============ breakdown bars / misc ============ */
+.bar-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+.bar-label { flex: 0 1 46%; font-size: .84rem; }
+.bar-row .bar-track { flex: 1; height: 6px; margin: 0; }
+.bar-row .bar-fill { height: 6px; }
+.bar-val { flex: 0 0 52px; text-align: right; font-weight: 700; color: var(--text); }
+.stat-line { display: flex; justify-content: space-between; align-items: baseline;
+  gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--border-soft); font-size: .86rem; }
+.stat-line span { font-family: var(--mono); font-size: .66rem; letter-spacing: .16em;
+  text-transform: uppercase; color: var(--faint); }
+.stat-line b { color: var(--text); font-weight: 600; text-align: right; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.toolbar select { width: auto; flex: 1; min-width: 200px; }
+#toast { position: fixed; right: 20px; bottom: 20px; max-width: 430px; z-index: 60;
+  display: flex; flex-direction: column; gap: 8px; }
+.toast { background: var(--card); border: 1px solid var(--border);
+  border-left: 3px solid var(--faint); border-radius: 0; padding: 12px 16px;
+  font-size: .86rem; color: var(--text); }
+.toast.warn { border-left-color: var(--accent); } .toast.err { border-left-color: var(--accent); }
+#chatlog { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column;
+  gap: 8px; margin-bottom: 10px; }
+.msg { padding: 10px 14px; border-radius: 12px; font-size: .86rem;
+  white-space: pre-wrap; max-width: 92%; border: 1px solid var(--border-soft); }
+.msg.user { background: var(--card-2); align-self: flex-end; color: var(--text); }
+.msg.bot { background: var(--bg-elevated); align-self: flex-start; }
+table.plain { width: 100%; border-collapse: collapse; font-size: .82rem; }
+table.plain th, table.plain td { padding: 6px 8px; text-align: left;
+  border-bottom: 1px solid var(--border-soft); }
+table.plain th { font-family: var(--mono); color: var(--faint); text-transform: uppercase;
+  font-size: .64rem; letter-spacing: .16em; font-weight: 500; }
+.scrollbox { max-height: 380px; overflow-y: auto; }
+.view { display: none; } .view.on { display: block; }
+.empty-note { padding: 40px 20px; text-align: center; color: var(--muted); }
+.report { background: var(--bg-elevated); border: 1px solid var(--border);
+  border-radius: 0; padding: 12px 15px; font-size: .84rem; margin-top: 12px; display: none; }
+@media (max-width: 1180px) {
+  .layout { grid-template-columns: 1fr; }
+  #right { position: static; }
+  .stats-strip { grid-template-columns: 1fr; }
+  .stat-cell + .stat-cell { border-left: none; border-top: 1px solid var(--border); }
+  .topbar-in { flex-wrap: wrap; height: auto; padding-top: 16px; padding-bottom: 16px; gap: 18px; }
+  #mainnav { margin-left: 0; flex-wrap: wrap; }
+  .page { padding: 0 20px 56px; }
+  .topbar-in { padding-left: 20px; padding-right: 20px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ======================= TOP BAR ======================= -->
+<header id="topbar">
+  <div class="topbar-in">
+    <div class="wordmark"><b>Timetable</b> <span>Scheduler</span></div>
+    <nav id="mainnav">
+      <button class="nav-link active" data-view="overview">Overview</button>
+      <button class="nav-link" data-view="edit">Edit</button>
+      <button class="nav-link" data-view="data">Dataset</button>
+      <button class="nav-link" data-view="breakdown">Breakdown</button>
+      <button class="nav-link" data-view="settings">About</button>
+      <a class="btn-pill-outline" href="/api/export.csv">Export CSV ↗</a>
+    </nav>
+  </div>
+</header>
+
+<div class="page">
+
+  <!-- ======================= HERO ======================= -->
+  <div class="hero">
+    <canvas id="hero-canvas"></canvas>
+    <div class="eyebrow"><span class="dot"></span>AI Assignment 3 · Solver Dashboard</div>
+    <h1>Intelligent timetable scheduling, <em>solved.</em></h1>
+    <div class="hero-row">
+      <div class="sub">Welcome back — pick a solver, run it, then edit the result
+        live. · <span id="counts-line">Loading dataset…</span></div>
+      <div class="hero-actions">
+        <button class="icon-btn" id="search-btn" title="Find a session">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        </button>
+        <button class="icon-btn" id="bell-btn" title="Activity">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <span class="dot"></span>
+        </button>
+        <div class="pop-panel" id="search-panel">
+          <label class="f" style="margin-top:0">Find a session (code, teacher, section)</label>
+          <input type="text" id="search-input" placeholder="e.g. CS 301 or a teacher's name" autocomplete="off">
+          <div id="search-results" style="margin-top:8px"></div>
+        </div>
+        <div class="pop-panel" id="bell-panel">
+          <div class="cap-label" style="margin-bottom:8px">Activity</div>
+          <div id="bell-body" class="small"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+  <!-- ======================= CENTRE ======================= -->
+  <main>
+    <!-- OVERVIEW -->
+    <section class="view on" id="view-overview">
+      <div class="stats-strip">
+        <div class="stat-cell featured-cell" id="featured-card"></div>
+        <div class="stat-cell" id="kpi-hard"></div>
+        <div class="stat-cell" id="kpi-soft"></div>
+      </div>
+      <div class="card">
+        <div class="sched-head">
+          <h2>Schedule</h2>
+          <span class="pill" id="entity-pill">—</span>
+          <div class="right">
+            <span class="when"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Mon – Fri · 8:30–5:25</span>
+            <div class="seg" id="viewby-seg">
+              <button data-vb="Section" class="active">By section</button>
+              <button data-vb="Teacher">By teacher</button>
+            </div>
+            <select id="entity-select" style="width:auto;min-width:170px"></select>
+          </div>
+        </div>
+        <div id="grid-overview"></div>
+        <div class="legend"><span class="chip theory"></span>Theory
+          <span class="chip lab"></span>Lab
+          <span class="chip blocked"></span>Blocked (Jumma, Fri 12:30–2:30)</div>
+      </div>
+    </section>
+
+    <!-- EDIT -->
+    <section class="view" id="view-edit">
+      <div class="card">
+        <div class="sched-head">
+          <h2>Edit timetable</h2>
+          <span class="pill" id="edit-score-pill">no solution yet</span>
+        </div>
+        <p class="muted small" style="margin-bottom:12px">Pick a session, then click a
+          target cell to move it — or switch to Swap and click two sessions. The engine
+          re-scores every edit; anything that creates a hard violation is flagged, and
+          Undo always takes the last edit back.</p>
+        <div class="toolbar">
+          <div class="seg" id="mode-seg">
+            <button data-mode="move" class="active">Move</button>
+            <button data-mode="swap">Swap</button>
+          </div>
+          <select id="session-picker"></select>
+          <button class="btn small" id="undo-btn">↩ Undo</button>
+          <span class="pill" id="sel-info">nothing selected</span>
+        </div>
+        <div id="grid-edit"></div>
+        <div class="legend"><span class="chip theory"></span>Theory
+          <span class="chip lab"></span>Lab
+          <span class="chip blocked"></span>Blocked (Jumma)</div>
+        <div id="edit-log" class="small muted" style="margin-top:10px"></div>
+      </div>
+      <div class="card" style="margin-top:20px">
+        <h2 style="margin-bottom:4px">Chat assistant</h2>
+        <p class="muted small" style="margin-bottom:10px">Rule-based — it edits the same
+          timetable as the controls above, with the same undo. Try
+          <b>move 12 to Tue 9:30</b>, <b>swap 12 and 30</b>, <b>score</b>, <b>undo</b>,
+          or <b>help</b>.</p>
+        <div id="chatlog"></div>
+        <form id="chat-form" style="display:flex;gap:8px">
+          <input type="text" id="chat-input" placeholder="e.g. move 12 to Tue 9:30" autocomplete="off">
+          <button class="btn" type="submit">Send</button>
+        </form>
+      </div>
+      <div class="card" style="margin-top:20px">
+        <h2 style="margin-bottom:4px">Re-schedule · repair a disruption</h2>
+        <p class="muted small" style="margin-bottom:6px">Only the sessions a disruption
+          hits are moved; every other session stays exactly where it is.</p>
+        <div class="toolbar" style="margin-top:8px">
+          <div class="seg" id="repair-seg">
+            <button data-kind="teacher" class="active">Teacher out</button>
+            <button data-kind="room">Room closed</button>
+          </div>
+          <select id="repair-name"></select>
+          <select id="repair-sub"></select>
+          <button class="btn small" id="repair-btn">Re-schedule</button>
+        </div>
+        <div class="report" id="repair-report"></div>
+      </div>
+    </section>
+
+    <!-- DATA -->
+    <section class="view" id="view-data">
+      <div class="card">
+        <h2>Dataset</h2>
+        <p class="muted small" style="margin:6px 0 12px">Loaded from
+          <b id="dataset-file-name">…</b> through the project's own
+          loader. Pick a different workbook below and it swaps in — the
+          current solution is cleared and you run the solver again on the
+          new data. The file must use the template's layout (Sections,
+          Teachers, Availability, Rooms, Courses sheets, data rows from
+          row 4). Fine-grained data entry (add/edit a course, teacher,
+          room or section) still lives in the Streamlit fallback app.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 6px">
+          <input type="file" id="dataset-file" accept=".xlsx" style="max-width:280px">
+          <button class="btn" id="dataset-upload-btn">Upload dataset</button>
+          <button class="btn small" id="dataset-restore-btn">Restore original</button>
+        </div>
+        <div id="dataset-status" class="small muted" style="margin-bottom:12px"></div>
+        <div id="data-tables"></div>
+      </div>
+      <div class="card" style="margin-top:20px">
+        <h2 style="margin-bottom:10px">All sessions</h2>
+        <div class="scrollbox"><table class="plain" id="sessions-table"></table></div>
+      </div>
+    </section>
+
+    <!-- BREAKDOWN -->
+    <section class="view" id="view-breakdown">
+      <div class="card">
+        <h2>Constraint breakdown</h2>
+        <p class="muted small" style="margin:6px 0 12px">Hard violations:
+          <b id="bd-hard">—</b> (0 = fully legal: no clashes, every room big enough,
+          labs only in labs, nobody outside their availability, Friday break
+          respected). Everything below is soft penalty, by term.</p>
+        <div id="bars-big"></div>
+        <p class="small muted" id="bd-total" style="margin-top:10px"></p>
+        <p class="small muted" style="margin-top:8px">Reading it: the teacher
+          daily-load term has a floor of ~143.7 even for a perfectly even spread
+          (0.3 × Σ daily-hours² over fixed weekly hours), so only the excess above
+          that floor is real imbalance. The rest is mostly section gap hours.</p>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="view-settings">
+      <div class="card">
+        <h2>About this UI</h2>
+        <div style="margin-top:10px">
+          <div class="stat-line"><span>Frontend</span><b>webapp/static/index.html (vanilla JS)</b></div>
+          <div class="stat-line"><span>Backend</span><b>webapp/server.py (Flask)</b></div>
+          <div class="stat-line"><span>Engine</span><b>dataset.py · evaluator.py · sa.py · ga.py · timetable_editing.py</b></div>
+          <div class="stat-line"><span>Dataset file</span><b id="about-dataset-file">files/Timetable_Dataset_Template.xlsx</b></div>
+          <div class="stat-line"><span>Fallback UI</span><b>Streamlit app.py (also owns data entry)</b></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+          <button class="btn small" id="reload-btn">Reload state</button>
+          <a class="btn small" href="/api/export.csv" style="text-decoration:none">Download solution (.csv)</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================= RIGHT RAIL ======================= -->
+  <aside id="right">
+    <div class="card">
+      <div class="cap-label" style="margin-bottom:8px">The solvers</div>
+      <p class="small" style="color:#C6CFDB">Two search strategies, one shared cost
+        model — that is what makes the comparison fair. SA polishes a greedy
+        construction by annealing; the GA breeds build-orders and polishes the best.
+        <span id="blurb-more" style="display:none">SA is the champion (10-seed mean
+        soft 294.0 vs the GA's 307.3, both at zero hard violations); the GA stays
+        within ~4.5% and its decoder guarantees near-feasible timetables by
+        construction. At 150% dataset scale the instance is provably infeasible —
+        and SA still hits the proven hard-cost lower bound exactly.</span>
+        <span class="readmore" id="blurb-toggle">Read more</span></p>
+    </div>
+
+    <div class="card">
+      <div class="cap-label" style="margin-bottom:10px">Solver</div>
+      <div class="seg" id="algo-seg">
+        <button data-algo="sa" class="active">SA · Annealing</button>
+        <button data-algo="ga">GA · Memetic</button>
+      </div>
+      <div style="display:flex;gap:10px">
+        <div style="flex:1"><label class="f">Seed</label>
+          <input type="number" id="seed-in" value="1" min="1"></div>
+        <div style="flex:1"><label class="f">Seconds</label>
+          <input type="number" id="secs-in" value="30" min="1" max="300"></div>
+      </div>
+      <div style="margin-top:14px"><button class="btn ghost small" id="resched-btn" style="width:100%">
+        Re-run current algorithm</button></div>
+      <div id="solver-stats" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <div class="cap-label" style="margin-bottom:2px">Dataset</div>
+      <div class="inst-card">
+        <div class="sq-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 9 12 4 2 9l10 5 10-5Z"/><path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5"/></svg></div>
+        <div>
+          <div class="i-name">Bahria University Lahore</div>
+          <div class="i-sub" id="inst-sub">CS Department</div>
+        </div>
+      </div>
+      <div id="dataset-stats" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <div class="syl-head">
+        <div class="cap-label">Constraint breakdown</div>
+        <span class="viewall" id="viewall-breakdown">View all</span>
+      </div>
+      <div id="bars-mini"></div>
+      <p class="small muted" id="bd-mini-total" style="margin-top:6px"></p>
+    </div>
+
+    <div class="cta-wrap">
+      <button class="cta-white" id="run-btn">Run SA ↗</button>
+    </div>
+  </aside>
+  </div><!-- /.layout -->
+</div><!-- /.page -->
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const BC = ["#D4644A"];
+let S = null;                 // last /api/state payload
+let algo = "sa";
+let viewBy = "Section";
+let entity = null;
+let editMode = "move";
+let selected = null;          // session id
+let flashId = null;
+let repairKind = "teacher";
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : {method: "POST",
+    headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)};
+  const r = await fetch(path, opt);
+  return r.json();
+}
+function toast(msg, kind) {
+  const t = document.createElement("div");
+  t.className = "toast" + (kind ? " " + kind : "");
+  t.textContent = msg;
+  $("toast").appendChild(t);
+  setTimeout(() => t.remove(), 6000);
+}
+
+/* ---------------- hero constellation (decorative) ---------------- */
+function drawConstellation() {
+  const cv = $("hero-canvas");
+  if (!cv) return;
+  const hero = cv.parentElement;
+  const w = hero.clientWidth, h = hero.clientHeight;
+  if (!w || !h) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = w * dpr; cv.height = h * dpr;
+  const ctx = cv.getContext("2d");
+  ctx.scale(dpr, dpr);
+  let seed = 1234567;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const n = Math.max(18, Math.floor(w / 52));
+  const pts = [];
+  for (let i = 0; i < n; i++) pts.push([rnd() * w, rnd() * h]);
+  ctx.lineWidth = 1;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    const d = Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]);
+    if (d < 175) {
+      ctx.strokeStyle = "rgba(247,248,250," + (0.055 * (1 - d / 175)).toFixed(3) + ")";
+      ctx.beginPath(); ctx.moveTo(pts[i][0], pts[i][1]); ctx.lineTo(pts[j][0], pts[j][1]); ctx.stroke();
+    }
+  }
+  pts.forEach((p, i) => {
+    ctx.fillStyle = i % 6 === 0 ? "rgba(212,100,74,.55)" : "rgba(247,248,250,.26)";
+    ctx.beginPath(); ctx.arc(p[0], p[1], i % 6 === 0 ? 2 : 1.4, 0, 7); ctx.fill();
+  });
+}
+let resizeTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(drawConstellation, 180);
+});
+
+/* ---------------- rendering ---------------- */
+function renderAll() {
+  $("counts-line").textContent =
+    `${S.counts.offerings} offerings · ${S.counts.sessions} sessions · ` +
+    `${S.counts.sections} sections · ${S.counts.teachers} teachers · ${S.counts.rooms} rooms`;
+  $("inst-sub").textContent = `CS Department · ${S.counts.sessions} sessions/week`;
+  if ($("dataset-file-name")) $("dataset-file-name").textContent = S.dataset_file || "—";
+  if ($("about-dataset-file")) $("about-dataset-file").textContent = S.dataset_file || "—";
+  renderFeatured(); renderMinis(); renderStats(); renderDatasetStats();
+  populateEntities(false); renderGrids(); renderBreakdown();
+  renderData(); renderPicker(); renderRepairSelects(); renderEditBits();
+}
+
+function renderFeatured() {
+  const el = $("featured-card");
+  const sm = S.summary;
+  if (!S.has_solution || !sm) {
+    el.innerHTML = `<div class="f-top"><span class="cap-label">Current solution</span></div>
+      <div class="f-title">No solution yet</div>
+      <div class="f-sub">Pick a solver on the right and press <b>Run</b> — a 30 s run
+        lands around soft 285–300 (SA) or 295–315 (GA), at zero hard violations.</div>
+      <div class="f-big">— <small>soft cost</small></div>`;
+    return;
+  }
+  const isGA = sm.algorithm === "GA";
+  const init = sm.initial.soft, fin = sm.final.soft;
+  const gain = init ? Math.round((init - fin) / init * 100) : 0;
+  const stats = isGA
+    ? `${sm.generations} generations · population ${sm.population} · ${sm.evaluations.toLocaleString()} decoded chromosomes`
+    : `${sm.iterations.toLocaleString()} iterations (${sm.moves_per_sec.toLocaleString()}/s) · ${sm.reheats} reheats`;
+  el.innerHTML = `
+    <div class="f-top"><span class="cap-label">Current solution · seed ${sm.seed} · ${sm.seconds}s</span>
+      <span class="tag">${sm.final.hard === 0 ? "Feasible" : sm.final.hard + " hard"}</span></div>
+    <div class="f-title">${isGA ? "Memetic Decoder-GA" : "Simulated Annealing"}</div>
+    <div class="f-sub">${isGA ? "Priority-permutation chromosomes, greedy decoder, SA-style polish"
+                             : "Greedy randomized construction, then a cold anneal polish"}</div>
+    <div style="margin-top:14px;display:flex;gap:7px;flex-wrap:wrap">
+      <span class="pill">started at ${init}</span>
+      <span class="pill lime">↓ ${gain}% softer</span>
+      <span class="pill">${S.counts.sessions} sessions placed</span>
+    </div>
+    <div class="f-big">${fin} <small>soft cost · ${stats}</small></div>`;
+}
+
+function renderMinis() {
+  const hard = S.has_solution ? S.score.hard : null;
+  const soft = S.has_solution ? S.score.soft : null;
+  const init = S.summary ? S.summary.initial.soft : null;
+  $("kpi-hard").innerHTML = `
+    <div class="cell-top"><div class="cap-label">Hard violations</div>
+      ${hard === 0 ? '<span class="tag">Feasible</span>' : hard === null ? '<span class="rate-pill">—</span>' : '<span class="tag">Check</span>'}</div>
+    <div class="m-value"${hard > 0 ? ' style="color:var(--accent)"' : ""}>${hard === null ? "—" : hard}</div>
+    <div class="m-sub">${hard === null ? "run the solver first" : hard === 0 ? "fully legal timetable" : "clashes / illegal placements present"}</div>`;
+  $("kpi-soft").innerHTML = `
+    <div class="cell-top"><div class="cap-label">Soft cost</div>
+      <span class="rate-pill">${init && soft !== null ? "↓ " + Math.round((init - soft) / init * 100) + "% vs build" : "—"}</span></div>
+    <div class="m-value">${soft === null ? "—" : soft}</div>
+    <div class="m-sub">${init ? "construction started at " + init + " · lower is better" : "lower is better"}</div>`;
+}
+
+function renderStats() {
+  const sm = S.summary, el = $("solver-stats");
+  if (!sm) { el.innerHTML = `<div class="stat-line"><span>Status</span><b>no run yet</b></div>`; return; }
+  const rows = [["Algorithm", sm.algorithm === "GA" ? "Memetic decoder-GA" : "Simulated Annealing"],
+                ["Seed", sm.seed], ["Run time", sm.seconds + " s"],
+                ["Initial soft", sm.initial.soft], ["Final soft", sm.final.soft]];
+  if (sm.algorithm === "GA")
+    rows.push(["Generations", sm.generations], ["Population", sm.population],
+              ["Decoded", sm.evaluations.toLocaleString()]);
+  else
+    rows.push(["Iterations", sm.iterations.toLocaleString()],
+              ["Moves / sec", sm.moves_per_sec.toLocaleString()], ["Reheats", sm.reheats]);
+  el.innerHTML = rows.map(r => `<div class="stat-line"><span>${r[0]}</span><b>${r[1]}</b></div>`).join("");
+}
+
+function renderDatasetStats() {
+  const c = S.counts;
+  $("dataset-stats").innerHTML = [["Offerings", c.offerings], ["Sessions / week", c.sessions],
+    ["Sections", c.sections], ["Teachers", c.teachers], ["Rooms", c.rooms]]
+    .map(r => `<div class="stat-line"><span>${r[0]}</span><b>${r[1]}</b></div>`).join("");
+}
+
+function populateEntities(force) {
+  const names = viewBy === "Section" ? S.sections : S.teachers;
+  if (force || !names.includes(entity))
+    entity = (viewBy === "Section" && names.includes("Semester 5 B")) ? "Semester 5 B" : names[0];
+  $("entity-select").innerHTML = names.map(n =>
+    `<option ${n === entity ? "selected" : ""}>${esc(n)}</option>`).join("");
+  $("entity-pill").textContent = entity ? entity.toUpperCase() : "—";
+}
+
+function buildGrid() {
+  if (!S.has_solution)
+    return `<div class="empty-note">No solution yet — pick an algorithm on the right and press <b>Run</b>.</div>`;
+  const starts = {}, covered = new Set();
+  for (const s of S.sessions) {
+    const ent = viewBy === "Section" ? s.section : s.teacher;
+    if (ent !== entity || s.day < 0) continue;
+    starts[s.day + "," + s.start] = s;
+    for (let c = s.start + 1; c < s.start + s.duration; c++) covered.add(s.day + "," + c);
+  }
+  const blocked = new Set(S.blocked.map(p => p[0] + "," + p[1]));
+  let h = `<table class="tt"><tr><th style="width:96px">Time</th>` +
+    S.days.map(d => `<th>${d}</th>`).join("") + "</tr>";
+  for (let slot = 0; slot < 9; slot++) {
+    const label = S.slots[slot].label + (slot === 8 ? " · lab ext" : "");
+    h += `<tr><td class="time">${label}</td>`;
+    for (let d = 0; d < 5; d++) {
+      const key = d + "," + slot;
+      if (covered.has(key) || key === "4,5") continue;
+      const s = starts[key];
+      if (s) {
+        const other = viewBy === "Section" ? s.teacher : s.section;
+        h += `<td class="blk ${s.is_lab ? "lab" : "theory"}${selected === s.id ? " sel" : ""}${flashId === s.id ? " flash" : ""}" rowspan="${s.duration}" data-sid="${s.id}">` +
+             `<span class="code">${esc(s.code)}</span>${s.is_lab ? '<span class="lab-tag">LAB</span>' : ''} <span class="sid">#${s.id}</span><br>${esc(s.room)}<br><span class="meta">${esc(other)}</span></td>`;
+      } else if (blocked.has(key)) {
+        h += `<td class="blocked" rowspan="2">Jumma break</td>`;
+      } else {
+        h += `<td class="cell" data-day="${d}" data-start="${slot}"></td>`;
+      }
+    }
+    h += "</tr>";
+  }
+  return h + "</table>";
+}
+function renderGrids() {
+  const g = buildGrid();
+  $("grid-overview").innerHTML = g;
+  $("grid-edit").innerHTML = g;
+}
+
+function renderBreakdown() {
+  const bd = S.breakdown;
+  const empty = `<p class="small muted">Run the solver to see the breakdown.</p>`;
+  if (!bd) { $("bars-mini").innerHTML = empty; $("bars-big").innerHTML = empty;
+    $("bd-mini-total").textContent = ""; $("bd-total").textContent = ""; $("bd-hard").textContent = "—"; return; }
+  const entries = Object.entries(bd).sort((a, b) => b[1] - a[1]);
+  const max = Math.max(...entries.map(e => e[1]), 0);
+  $("bars-mini").innerHTML = entries.map(([k, v], n) => {
+    const c = BC[n % BC.length];
+    return `<div class="syl-row"><div class="syl-ico" style="--c:${c}"></div>
+      <div class="syl-main"><div class="syl-name"><span>${esc(k)}</span><b>${v}</b></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${max ? v / max * 100 : 0}%;background:${c}"></div></div></div></div>`;
+  }).join("");
+  $("bars-big").innerHTML = entries.map(([k, v], n) => {
+    const c = BC[n % BC.length];
+    return `<div class="bar-row"><div class="bar-label">${esc(k)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${max ? v / max * 100 : 0}%;background:${c}"></div></div>
+      <div class="bar-val">${v}</div></div>`;
+  }).join("");
+  const total = entries.reduce((a, e) => a + e[1], 0).toFixed(1);
+  const line = `Total soft: ${total} (evaluator reports ${S.score.soft} — the two must agree).`;
+  $("bd-mini-total").textContent = line;
+  $("bd-total").textContent = line;
+  $("bd-hard").textContent = S.score.hard;
+}
+
+function teacherHours() {
+  const h = {};
+  if (S.has_solution) for (const s of S.sessions) h[s.teacher] = (h[s.teacher] || 0) + s.duration;
+  return h;
+}
+
+function renderData() {
+  const hours = teacherHours();
+  const tRows = S.teachers.map(n => { const m = S.teachers_meta[n];
+    return `<tr><td>${esc(n)}</td><td>${esc(m.expertise)}</td><td>${hours[n] ?? "—"}</td><td>${m.max_load}</td><td>${esc(m.type)}</td></tr>`; }).join("");
+  const rRows = S.rooms.map(n => { const m = S.rooms_meta[n];
+    return `<tr><td>${esc(n)}</td><td>${m.capacity}</td><td>${esc(m.type)}</td><td>${esc(m.floor)}</td></tr>`; }).join("");
+  const sRows = S.sections.map(n => { const m = S.sections_meta[n];
+    return `<tr><td>${esc(n)}</td><td>${m.semester}</td><td>${m.strength}</td></tr>`; }).join("");
+  $("data-tables").innerHTML =
+    `<h3 style="color:var(--text);margin:6px 0 8px">Teachers (${S.teachers.length})</h3>
+     <div class="scrollbox" style="max-height:240px"><table class="plain"><tr><th>Teacher</th><th>Expertise</th><th>Load h</th><th>Max</th><th>Type</th></tr>${tRows}</table></div>
+     <h3 style="color:var(--text);margin:16px 0 8px">Rooms (${S.rooms.length})</h3>
+     <table class="plain"><tr><th>Room</th><th>Capacity</th><th>Type</th><th>Floor</th></tr>${rRows}</table>
+     <h3 style="color:var(--text);margin:16px 0 8px">Sections (${S.sections.length})</h3>
+     <table class="plain"><tr><th>Section</th><th>Semester</th><th>Strength</th></tr>${sRows}</table>`;
+  const head = `<tr><th>#</th><th>Code</th><th>Title</th><th>Section</th><th>Teacher</th><th>Day</th><th>Start</th><th>End</th><th>Room</th><th>Type</th></tr>`;
+  const rows = S.has_solution ? S.sessions.map(s =>
+    `<tr><td>${s.id}</td><td>${esc(s.code)}</td><td>${esc(s.title)}</td><td>${esc(s.section)}</td><td>${esc(s.teacher)}</td><td>${S.days[s.day]}</td><td>${s.start_label}</td><td>${s.end_label}</td><td>${esc(s.room)}</td><td>${s.type}</td></tr>`).join("")
+    : `<tr><td colspan="10" class="muted">No solution yet — run the solver.</td></tr>`;
+  $("sessions-table").innerHTML = head + rows;
+}
+
+function describeSession(s) {
+  if (!s) return "nothing selected";
+  const when = s.day >= 0 ? `${S.days[s.day]} ${s.start_label}–${s.end_label} · ${s.room}` : "not placed";
+  return `#${s.id} ${s.code} · ${s.section} · ${when}`;
+}
+function renderPicker() {
+  const pk = $("session-picker");
+  if (!S.has_solution) { pk.innerHTML = `<option value="">— run the solver first —</option>`; return; }
+  pk.innerHTML = S.sessions.map(s =>
+    `<option value="${s.id}" ${selected === s.id ? "selected" : ""}>${esc(describeSession(s))}</option>`).join("");
+}
+function renderEditBits() {
+  const s = S.sessions.find(x => x.id === selected);
+  $("sel-info").textContent = describeSession(s);
+  $("undo-btn").disabled = !S.undo_depth;
+  $("undo-btn").textContent = `↩ Undo${S.undo_depth ? " (" + S.undo_depth + ")" : ""}`;
+  $("edit-score-pill").textContent = S.has_solution
+    ? `hard ${S.score.hard} · soft ${S.score.soft}` : "no solution yet";
+  $("edit-score-pill").className = "pill" + (S.has_solution && S.score.hard > 0 ? " pink" : " lime");
+  $("edit-log").innerHTML = S.edit_log.length
+    ? S.edit_log.slice(-6).map(e => "• " + esc(e)).join("<br>") : "";
+}
+
+function renderRepairSelects() {
+  const names = repairKind === "teacher" ? S.teachers : S.rooms;
+  const nameSel = $("repair-name");
+  const cur = nameSel.value;
+  nameSel.innerHTML = names.map(n => `<option ${n === cur ? "selected" : ""}>${esc(n)}</option>`).join("");
+  const sub = $("repair-sub");
+  if (repairKind === "teacher") {
+    sub.style.display = "";
+    const hours = teacherHours();
+    sub.innerHTML = S.teachers.filter(n => n !== nameSel.value).map(n => {
+      const m = S.teachers_meta[n];
+      return `<option value="${esc(n)}">${esc(n)} — ${esc(m.expertise.slice(0, 34))} · load ${hours[n] ?? 0}/${m.max_load}h</option>`;
+    }).join("");
+  } else sub.style.display = "none";
+}
+
+/* ---------------- actions ---------------- */
+function setBusy(b) {
+  $("run-btn").disabled = b;
+  $("run-btn").textContent = b ? "Running…" : `Run ${algo.toUpperCase()} ↗`;
+  $("resched-btn").disabled = b;
+}
+async function doRun() {
+  setBusy(true);
+  const r = await api("/api/run", {algorithm: algo,
+    seed: parseInt($("seed-in").value) || 1,
+    seconds: parseFloat($("secs-in").value) || 30});
+  setBusy(false);
+  if (r.error) return toast(r.error, "err");
+  S = r; selected = null; renderAll();
+  toast(`${r.run_summary.algorithm} done — hard ${r.run_summary.final.hard}, soft ${r.run_summary.final.soft} (construction started at ${r.run_summary.initial.soft}).`);
+}
+async function doMove(day, start) {
+  const r = await api("/api/move", {session_id: selected, day, start});
+  if (r.error) { toast(r.error, "err"); if (r.counts) { S = r; renderAll(); } return; }
+  S = r; renderAll();
+  if (r.warning) toast(r.warning, "warn");
+  if (r.message) toast(r.message);
+}
+async function doSwap(bId) {
+  const r = await api("/api/swap", {a: selected, b: bId});
+  if (r.error) { toast(r.error, "err"); if (r.counts) { S = r; renderAll(); } return; }
+  S = r; renderAll();
+  if (r.warning) toast(r.warning, "warn");
+  if (r.message) toast(r.message);
+}
+
+/* ---------------- events ---------------- */
+document.querySelectorAll(".nav-link[data-view]").forEach(b =>
+  b.addEventListener("click", () => switchView(b.dataset.view)));
+function switchView(v) {
+  document.querySelectorAll(".nav-link[data-view]").forEach(b =>
+    b.classList.toggle("active", b.dataset.view === v));
+  document.querySelectorAll(".view").forEach(s =>
+    s.classList.toggle("on", s.id === "view-" + v));
+  document.body.classList.toggle("editing", v === "edit");
+  $("search-panel").classList.remove("on"); $("bell-panel").classList.remove("on");
+}
+document.querySelectorAll("#algo-seg button").forEach(b =>
+  b.addEventListener("click", () => {
+    algo = b.dataset.algo;
+    document.querySelectorAll("#algo-seg button").forEach(x =>
+      x.classList.toggle("active", x === b));
+    if (!$("run-btn").disabled) $("run-btn").textContent = `Run ${algo.toUpperCase()} ↗`;
+  }));
+document.querySelectorAll("#viewby-seg button").forEach(b =>
+  b.addEventListener("click", () => {
+    viewBy = b.dataset.vb;
+    document.querySelectorAll("#viewby-seg button").forEach(x =>
+      x.classList.toggle("active", x === b));
+    populateEntities(true); renderGrids();
+  }));
+$("entity-select").addEventListener("change", e => {
+  entity = e.target.value; $("entity-pill").textContent = entity.toUpperCase(); renderGrids();
+});
+document.querySelectorAll("#mode-seg button").forEach(b =>
+  b.addEventListener("click", () => {
+    editMode = b.dataset.mode;
+    document.querySelectorAll("#mode-seg button").forEach(x =>
+      x.classList.toggle("active", x === b));
+  }));
+$("session-picker").addEventListener("change", e => {
+  selected = e.target.value ? parseInt(e.target.value) : null;
+  renderGrids(); renderEditBits();
+});
+document.addEventListener("click", e => {
+  if (!document.body.classList.contains("editing")) return;
+  const blk = e.target.closest("td.blk");
+  const cell = e.target.closest("td.cell");
+  if (blk) {
+    const id = parseInt(blk.dataset.sid);
+    if (editMode === "swap" && selected !== null && selected !== id) { doSwap(id); return; }
+    selected = (selected === id && editMode === "swap") ? null : id;
+    renderGrids(); renderPicker(); renderEditBits();
+  } else if (cell && selected !== null && editMode === "move") {
+    doMove(parseInt(cell.dataset.day), parseInt(cell.dataset.start));
+  }
+});
+$("run-btn").addEventListener("click", doRun);
+$("resched-btn").addEventListener("click", async () => {
+  setBusy(true);
+  const r = await api("/api/reschedule", {});
+  setBusy(false);
+  if (r.error) return toast(r.error, "err");
+  S = r; selected = null; renderAll();
+  toast(r.message || "Re-scheduled.");
+});
+$("undo-btn").addEventListener("click", async () => {
+  const r = await api("/api/undo", {});
+  if (r.error) return toast(r.error, "err");
+  S = r; renderAll(); toast(r.message);
+});
+$("chat-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const inp = $("chat-input"), text = inp.value.trim();
+  if (!text) return;
+  inp.value = "";
+  addMsg("user", text);
+  const r = await api("/api/chat", {text});
+  if (r.error) return addMsg("bot", r.error);
+  S = r; renderAll();
+  addMsg("bot", r.reply);
+});
+function addMsg(role, text) {
+  const d = document.createElement("div");
+  d.className = "msg " + role; d.textContent = text;
+  $("chatlog").appendChild(d);
+  $("chatlog").scrollTop = $("chatlog").scrollHeight;
+}
+document.querySelectorAll("#repair-seg button").forEach(b =>
+  b.addEventListener("click", () => {
+    repairKind = b.dataset.kind;
+    document.querySelectorAll("#repair-seg button").forEach(x =>
+      x.classList.toggle("active", x === b));
+    renderRepairSelects();
+  }));
+$("repair-name").addEventListener("change", renderRepairSelects);
+$("repair-btn").addEventListener("click", async () => {
+  const body = {kind: repairKind, name: $("repair-name").value};
+  if (repairKind === "teacher") body.substitute = $("repair-sub").value;
+  const r = await api("/api/reschedule", body);
+  if (r.error) { toast(r.error, "err"); if (r.counts) { S = r; renderAll(); } return; }
+  S = r; renderAll();
+  const rep = r.report, box = $("repair-report");
+  box.style.display = "block";
+  box.innerHTML = `Affected sessions: <b>${rep.affected}</b> · re-placed: <b>${rep.placed}</b> · ` +
+    `could not be placed: <b>${rep.failed}</b><br>` +
+    `Score before: hard ${rep.before[0]}, soft ${rep.before[1]} → after: hard ${rep.after[0]}, soft ${rep.after[1]}` +
+    (rep.substitute_load ? `<br>Substitute ${esc(rep.substitute)} now carries <b>${rep.substitute_load[0]}/${rep.substitute_load[1]}h</b>` +
+      (rep.substitute_load[0] > rep.substitute_load[1] ? " — <b>over their load cap</b>" : "") : "") +
+    (rep.failed_sessions.length ? `<br>⚠️ Unplaced: ${esc(rep.failed_sessions.join("; "))}` : "");
+  toast("Re-schedule repair applied.");
+});
+$("blurb-toggle").addEventListener("click", () => {
+  const m = $("blurb-more"), open = m.style.display !== "none";
+  m.style.display = open ? "none" : "inline";
+  $("blurb-toggle").textContent = open ? "Read more" : "Show less";
+});
+$("viewall-breakdown").addEventListener("click", () => switchView("breakdown"));
+$("reload-btn").addEventListener("click", async () => { S = await api("/api/state"); renderAll(); toast("State reloaded."); });
+async function doDatasetUpload() {
+  const inp = $("dataset-file"), status = $("dataset-status");
+  if (!inp.files.length) { status.textContent = "Pick a .xlsx workbook first."; return; }
+  const fd = new FormData();
+  fd.append("file", inp.files[0]);
+  status.textContent = "Uploading and checking " + inp.files[0].name + "…";
+  const r = await fetch("/api/dataset", {method: "POST", body: fd}).then(x => x.json());
+  if (r.error) {
+    status.textContent = r.error;
+    if (r.counts) { S = r; renderAll(); }
+    return toast(r.error, "err");
+  }
+  S = r; selected = null; renderAll();
+  status.textContent = r.message || "Dataset loaded.";
+  if (r.warnings && r.warnings.length) toast("Loaded — note: " + r.warnings.join(" · "), "warn");
+  else toast(r.message || "Dataset loaded.");
+  inp.value = "";
+}
+$("dataset-upload-btn").addEventListener("click", doDatasetUpload);
+$("dataset-restore-btn").addEventListener("click", async () => {
+  const r = await api("/api/dataset", {restore: true});
+  if (r.error) return toast(r.error, "err");
+  S = r; selected = null; renderAll();
+  $("dataset-status").textContent = r.message || "Original dataset restored.";
+  toast(r.message || "Original dataset restored.");
+});
+
+/* search + bell popovers */
+$("search-btn").addEventListener("click", () => {
+  $("bell-panel").classList.remove("on");
+  $("search-panel").classList.toggle("on");
+  if ($("search-panel").classList.contains("on")) $("search-input").focus();
+});
+$("bell-btn").addEventListener("click", () => {
+  $("search-panel").classList.remove("on");
+  const p = $("bell-panel");
+  p.classList.toggle("on");
+  if (p.classList.contains("on")) {
+    const status = !S.has_solution ? "No solution yet — run the solver."
+      : S.score.hard === 0 ? `All clear: hard 0 · soft ${S.score.soft}.`
+      : `⚠️ ${S.score.hard} hard violations present · soft ${S.score.soft}.`;
+    $("bell-body").innerHTML = `<p style="margin-bottom:8px">${status}</p>` +
+      (S.edit_log.length ? S.edit_log.slice(-8).map(e => "• " + esc(e)).join("<br>")
+                          : `<span class="muted">No edits yet.</span>`);
+  }
+});
+$("search-input").addEventListener("input", e => {
+  const q = e.target.value.trim().toLowerCase(), box = $("search-results");
+  if (!q) { box.innerHTML = ""; return; }
+  if (!S.has_solution) { box.innerHTML = `<div class="small muted">Run the solver first.</div>`; return; }
+  const hits = S.sessions.filter(s =>
+    (s.code + " " + s.teacher + " " + s.section + " #" + s.id).toLowerCase().includes(q)).slice(0, 8);
+  box.innerHTML = hits.length ? hits.map(s =>
+    `<div class="res" data-sid="${s.id}">#${s.id} <b>${esc(s.code)}</b> · ${esc(s.section)} · ${S.days[s.day]} ${s.start_label} · ${esc(s.room)}</div>`).join("")
+    : `<div class="small muted">No matches.</div>`;
+});
+$("search-results").addEventListener("click", e => {
+  const res = e.target.closest(".res");
+  if (!res) return;
+  const s = S.sessions.find(x => x.id === parseInt(res.dataset.sid));
+  if (!s) return;
+  viewBy = "Section";
+  document.querySelectorAll("#viewby-seg button").forEach(x =>
+    x.classList.toggle("active", x.dataset.vb === "Section"));
+  entity = s.section; flashId = s.id; selected = s.id;
+  switchView("overview"); renderAll();
+  setTimeout(() => { flashId = null; renderGrids(); }, 1800);
+});
+
+/* ---------------- init ---------------- */
+(async () => {
+  S = await api("/api/state");
+  renderAll();
+  drawConstellation();
+})();
+</script>
+</body>
+</html>
